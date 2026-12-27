@@ -1,5 +1,5 @@
 #!/bin/sh
-# Retenção de conteúdo no mesmo release que o worker usa agora.
+# Retenção de conteúdo no release configurado para o worker.
 # O caminho do release não fica fixo na unit: quando o worker mudava de release e o antigo era limpo, a retenção parava.
 # Sem argumento é simulação; `--execute` redige e ainda exige PERSONAFLOW_RETENTION_EXECUTE=confirm.
 set -eu
