@@ -20,7 +20,7 @@ Os dois arquivos devem usar a mesma credencial e o mesmo banco `personaflow_*`. 
 
 ## Instalação e verificação
 
-1. Escolha o checkout imutável do release e substitua `__PERSONAFLOW_RELEASE_DIR__` nas units.
+1. Escolha o checkout imutável do release e substitua `__PERSONAFLOW_RELEASE_DIR__` nas units. As units de retenção não têm esse caminho: seguem o release do worker (publicação em [`docs/RETENTION.md`](../docs/RETENTION.md#publicar-na-vps)).
 2. Copie as units para `~/.config/systemd/user/`, execute `systemctl --user daemon-reload` e habilite primeiro `personaflow-postgres.service`, depois `personaflow-web.service`. A conta `pedro` precisa conseguir usar Docker sem `sudo`, e precisa de linger habilitado por root para os serviços sobreviverem ao logout. A unit do PostgreSQL usa `sg docker`, pois o gerenciador systemd do usuário pode ter sido iniciado antes de `pedro` entrar no grupo `docker`. Não reinicie o gerenciador do usuário para corrigir isso: ele abriga outros serviços.
 3. Com o PostgreSQL saudável, execute no checkout `npm ci`, `npm run build` e `npm run db:migrate`. Não use `npm run demo` ou seu seed. Instale a unit `personaflow-worker.service` somente depois de validar as variáveis Meta e o fluxo de fila; mantenha envio desabilitado no primeiro início.
 4. Substitua os placeholders TLS e ACME do template Nginx, instale-o como root, valide com `nginx -t` e recarregue o Nginx. O template não deve ser instalado enquanto o DNS e o certificado não existirem.

@@ -1,6 +1,6 @@
 # Retenção de conteúdo
 
-Implementado em 30/09/2026 para a conta piloto indicada explicitamente no comando. A rotina automática é somente uma simulação diária. A redação efetiva não é agendada e exige início manual, com duas confirmações independentes.
+Implementado em 30/09/2026 para a conta piloto indicada explicitamente no comando. Os templates agendam somente uma simulação diária. Na VPS, desde 01/10/2026, o timer aponta para a redação efetiva (ver `STATUS.md`).
 
 ## Prazos e efeito
 
@@ -33,6 +33,39 @@ npx tsx src/jobs/retention.ts --account-id <UUID-da-conta-piloto> --execute
 O job rejeita qualquer UUID diferente de `META_INSTAGRAM_PILOT_ACCOUNT_ID`. A saída contém somente ID interno da conta, modo e contagens de campos redigidos. Ela não inclui mensagem, nota, payload, token, URL ou segredo. Erros inesperados são reduzidos a `Falha de retenção.`.
 
 ## Agendamento e gate manual
+
+As duas units chamam `~/.local/bin/personaflow-retention` (`deploy/personaflow-retention.sh`), que pergunta ao systemd qual é o diretório configurado no `personaflow-worker.service` e roda o job nesse release. A unit de retenção não guarda caminho de release: trocar o release do worker basta. Se o worker estiver parado, a retenção roda mesmo assim. Sem release, ou sem o `tsx` ou o job nele, falha com `retention.failed` e o motivo, sem tocar no banco.
+
+Motivo: até 27/12/2026 a unit da VPS apontava para o checkout antigo. Web e worker passaram a rodar em releases próprios, o `node_modules` do checkout antigo foi removido em 14/12 e a retenção falhou com `MODULE_NOT_FOUND` a partir de 15/12.
+
+### Publicar na VPS
+
+Nenhum passo reinicia web, worker ou banco. A partir do checkout com esta versão:
+
+1. Desligue o agendamento, inclusive para um reinício da VPS, e guarde as units atuais numa pasta nova:
+   ```sh
+   systemctl --user disable --now personaflow-retention.timer
+   COPIA=~/backups/personaflow-units/$(date -u +%Y-%m-%dT%H%M%SZ)
+   mkdir -p "$COPIA"
+   cp -p ~/.config/systemd/user/personaflow-retention*.service "$COPIA"/
+   echo "$COPIA"
+   ```
+2. Instale o script e as units:
+   ```sh
+   install -m 0700 deploy/personaflow-retention.sh ~/.local/bin/personaflow-retention
+   for u in personaflow-retention personaflow-retention-execute; do
+     install -m 0600 "deploy/$u.service.template" ~/.config/systemd/user/"$u.service"
+   done
+   systemctl --user daemon-reload
+   ```
+3. Rode só a simulação e confira `"dryRun":true` e as contagens:
+   ```sh
+   systemctl --user start personaflow-retention.service
+   tail -n 1 ~/.local/state/personaflow/logs/retention.log
+   ```
+4. Com as contagens aprovadas, religue o agendamento: `systemctl --user enable --now personaflow-retention.timer`. O timer tem `Persistent=true`: se o horário das 03:17 UTC passou com ele parado, a redação roda logo ao religar.
+
+Desfazer: desligue o timer (`disable --now`), copie de volta as duas units da pasta mais antiga desta publicação em `~/backups/personaflow-units/`, remova `~/.local/bin/personaflow-retention`, rode `systemctl --user daemon-reload` e religue o timer (`enable --now`). Isso desfaz a instalação, não a redação: conteúdo redigido só volta de um dump de `~/backups/personaflow/`.
 
 Conferido na VPS em 01/10/2026: a simulação e seu timer foram instalados e ativados. Os templates em `deploy/` têm estas funções:
 
